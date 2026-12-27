@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.2.0 — 2026-12-27
+
+DSH 0.3.0-rc.5 compatibility, macOS/Windows Desktop and Docker support, and daily automatic DSH adaptation.
+
+### Added
+
+- DSH 0.3.0-rc.5 adaptation: `dshVersion` / `engines.dsh` manifest fields, Session migration to
+  `snapshot.location` / `findLog` / `locate` resolution, JSONL root detection, pending-session
+  handling, and removal of the live Session via `entry.detach()` with `detachEntered` fallback.
+- Dual-protocol Host route `/api/session-delete`: accepts the DSH 0.3 RPC request envelope
+  (`client-request` / `server-response`) as well as the legacy bare `{ sessionId }` body.
+- Client uses `connection.rpc.call('/api', 'session-delete', { sessionId })` when available and
+  falls back to the same-origin relative `fetch('api/session-delete')` on older DSH builds.
+- Desktop (macOS / Windows) and Docker support documented in `README.zh-CN.md`,
+  `README.md`, and `INSTALL.zh-CN.md`; requests stay relative so reverse proxies and container
+  front doors work without extra configuration.
+- `unsupported-backend` error when SQLite (`@deepseek-ai/dsh-session-persistence-sqlite`) or any
+  other non-JSONL persistence backend is detected; the database is never modified.
+- Automation: `scripts/check-dsh.mjs` contract checks, `scripts/version.mjs` (`detect`,
+  `update-dsh`, `bump-patch`, `notes`), `scripts/pack.mjs`, `scripts/check-artifact.mjs`,
+  `scripts/verify.mjs`, and unit tests under `tests/`.
+- GitHub Actions: `ci.yml` (Linux/macOS/Windows matrix), `release.yml` (build tarball + SHA-256
+  on tag and publish the Release), and `update-dsh.yml` (daily npm `latest` detection, contract
+  verification, automatic adaptation, commit, tag, and failure issue).
+
+### Changed
+
+- Chinese documentation is now authoritative: added `README.zh-CN.md`, rewrote
+  `INSTALL.zh-CN.md` and `docs/deletion-rules.zh-CN.md` for DSH 0.3.0-rc.5, and kept
+  `README.md` as the linked English companion.
+- Package contents now include `README.zh-CN.md` and `docs/deletion-rules.zh-CN.md`.
+
+### Fixed
+
+- Deletion again works across DSH 0.3 RPC transport, Desktop webviews, and Docker deployments,
+  including sessions with only a pending (not yet materialized) JSONL log.
+
 ## 1.1.0 — 2026-11-25
 
 DSH 0.2.2 compatibility and DSHgo / mobile WebView polish.

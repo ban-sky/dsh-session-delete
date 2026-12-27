@@ -1,0 +1,157 @@
+name: Update DSH compatibility
+
+on:
+  schedule:
+    # Daily at 02:23 UTC (10:23 Asia/Shanghai).
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'DSH version to adapt to (default: npm dist-tags.latest of @deepseek-ai/dsh)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: update-dsh
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Detect, check, adapt
+    runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.released.outputs.released }}
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Resolve target DSH version
+        id: resolve
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          TARGET="$(printf '%s' "$INPUT_TARGET" | tr -d '[:space:]')"
+          if [ -z "$TARGET" ]; then
+            TARGET="$(node scripts/version.mjs detect)"
+          fi
+          if ! node -e '
+            const value = process.argv[1];
+            if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(value)) {
+              console.error(`not a valid SemVer DSH version: ${JSON.stringify(value)}`);
+              process.exit(1);
+            }
+          ' "$TARGET"; then
+            exit 1
+          fi
+          echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
+          echo "Resolved DSH target: ${TARGET}"
+      - name: Check plugin contracts against target
+        id: contract
+        env:
+          TARGET: ${{ steps.resolve.outputs.target }}
+        run: |
+          set -euo pipefail
+          node scripts/check-dsh.mjs --version "$TARGET" 2>&1 | tee contract-check.log
+      - name: Report incompatible target
+        if: steps.contract.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET: ${{ steps.resolve.outputs.target }}
+        run: |
+          set -euo pipefail
+          TITLE="DSH ${TARGET} compatibility check failed"
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          {
+            echo "The daily DSH compatibility check for **DSH ${TARGET}** failed. No plugin changes were committed."
+            echo
+            echo "- Workflow run: ${RUN_URL}"
+            echo "- Target version: \`${TARGET}\`"
+            echo "- Base commit: \`${GITHUB_SHA}\`"
+            echo
+            echo '```text'
+            tail -c 8000 contract-check.log || true
+            echo '```'
+            echo
+            echo "Fix the plugin against the new DSH API, verify locally with \`node scripts/check-dsh.mjs --version ${TARGET}\`, then re-run the **Update DSH compatibility** workflow."
+          } > issue-body.md
+          gh issue list --state open --limit 100 --json number,title > open-issues.json
+          EXISTING="$(node -e '
+            const fs = require("node:fs");
+            const list = JSON.parse(fs.readFileSync("open-issues.json", "utf8"));
+            const hit = list.find((issue) => issue.title === process.argv[1]);
+            console.log(hit ? hit.number : "");
+          ' "$TITLE")"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body-file issue-body.md
+          else
+            gh issue create --title "$TITLE" --body-file issue-body.md
+          fi
+          exit 1
+      - name: Adapt plugin to target
+        id: adapt
+        env:
+          TARGET: ${{ steps.resolve.outputs.target }}
+        run: |
+          set -euo pipefail
+          # version.mjs writes `changed`, `version`, `previous_version`,
+          # `dsh_version`, and `previous_dsh_version` to $GITHUB_OUTPUT itself.
+          node scripts/version.mjs update-dsh --target "$TARGET" | tee version-update.log
+      - name: Resolve release tag
+        id: tag
+        if: steps.adapt.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.adapt.outputs.version }}
+        run: echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+      - name: Validate the adapted repository
+        if: steps.adapt.outputs.changed == 'true'
+        run: |
+          npm run verify
+          npm test
+          npm run pack
+          npm run check:artifact
+      - name: Commit, tag, and push
+        if: steps.adapt.outputs.changed == 'true'
+        env:
+          TARGET: ${{ steps.resolve.outputs.target }}
+          VERSION: ${{ steps.adapt.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json CHANGELOG.md README.md README.zh-CN.md INSTALL.zh-CN.md docs/deletion-rules.zh-CN.md
+          if git diff --cached --quiet; then
+            echo "No staged changes after adaptation; stopping."
+            exit 1
+          fi
+          git commit -m "chore(dsh): adapt to DSH ${TARGET} (v${VERSION})"
+          TAG="v${VERSION}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Remote tag ${TAG} already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          git tag -a "$TAG" -m "dsh-session-delete ${TAG} (DSH ${TARGET})"
+          git push origin HEAD:main "refs/tags/${TAG}"
+      - name: Mark release as requested
+        id: released
+        if: steps.adapt.outputs.changed == 'true'
+        run: echo "released=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Build and publish release
+    needs: update
+    if: needs.update.outputs.released == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.update.outputs.tag }}
+    permissions:
+      contents: write

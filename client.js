@@ -38,6 +38,7 @@ window.__ModuleLoader__.load({
       'error.delete': '删除失败，会话未删除。',
       'error.busy': '会话仍在运行，请等它停止后再试。',
       'error.refused': '出于安全考虑，已拒绝删除该会话。',
+      'error.unsupported-backend': '该会话由非 JSONL 存储后端保存（例如 SQLite），本插件不会删除它。',
       'error.bad-request': '请求无效，会话未删除。',
       'error.delete-failed': '会话已归档，但磁盘文件删除失败。',
       'error.unauthorized': '登录状态已失效，请刷新页面后重试。',
@@ -55,6 +56,7 @@ window.__ModuleLoader__.load({
       'error.delete': 'Delete failed; the session was not deleted.',
       'error.busy': 'The session is still running; try again once it stops.',
       'error.refused': 'Refusing to delete that path for safety.',
+      'error.unsupported-backend': 'This session is stored by a non-JSONL backend (for example SQLite); the plugin will not delete it.',
       'error.bad-request': 'Invalid request; the session was not deleted.',
       'error.delete-failed': 'The session was archived, but its files could not be removed.',
       'error.unauthorized': 'Your sign-in has expired. Refresh the page and try again.',
@@ -69,6 +71,8 @@ window.__ModuleLoader__.load({
     const ERROR_KEYS = {
       'busy': 'error.busy',
       'refused': 'error.refused',
+      'unsupported-backend': 'error.unsupported-backend',
+      'gateway/bad-request': 'error.bad-request',
       'bad-request': 'error.bad-request',
       'delete-failed': 'error.delete-failed',
     }
@@ -101,15 +105,52 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Call the Host's exact Fetch route. The path is document-relative (the
-     * same convention as DSH's own `/api` client calls), so the request still
-     * lands on the right origin when the UI is served under a proxy prefix.
-     * The browser attaches the signed session cookie automatically.
+     * Normalize a transport error so the dialog can pick the matching message.
+     *
+     * @param {unknown} error
+     * @returns {Error & {code?: string, status?: number}}
+     */
+    const transportFailure = (error) => {
+      const message = error instanceof Error ? error.message : String(error)
+      const mapped = new Error(message)
+      const match = /HTTP (\d{3})\b/.exec(message)
+      if (match !== null) {
+        const status = Number(match[1])
+        mapped.status = status
+        mapped.code = status === 401 || status === 403 ? 'unauthorized' : 'http'
+        return mapped
+      }
+      if (error?.code === 'unauthorized' || error?.code === 'http') {
+        mapped.code = error.code
+        if (error.status !== undefined) mapped.status = error.status
+        return mapped
+      }
+      mapped.code = 'connection'
+      return mapped
+    }
+
+    /**
+     * Delete the Session through the connection service when it exposes RPC.
+     * DSH 0.3 routes `connection.rpc.call('/api', 'session-delete', payload)`
+     * through the active carrier (Web HTTP, the Desktop app's custom transport,
+     * or a Docker front door) using a document-relative route, so it works the
+     * same way behind every proxy and in the desktop shell. When the service or
+     * RPC is unavailable (older DSH, minimal test harness), fall back to a
+     * direct document-relative fetch of the exact route.
      *
      * @param {string} sessionId - Session to delete.
+     * @param {any} ctx - Client plugin context.
      * @returns {Promise<{ok: boolean, value?: unknown, error?: {code?: string, message?: string}}>}
      */
-    const postDelete = async (sessionId) => {
+    const postDelete = async (sessionId, ctx) => {
+      const rpc = ctx?.get?.('connection')?.rpc
+      if (rpc !== undefined && rpc !== null && typeof rpc.call === 'function') {
+        try {
+          return await rpc.call('/api', 'session-delete', { sessionId })
+        } catch (error) {
+          throw transportFailure(error)
+        }
+      }
       const response = await fetch(ROUTE, {
         method: 'POST',
         credentials: 'same-origin',
@@ -313,7 +354,7 @@ window.__ModuleLoader__.load({
           try {
             let result
             try {
-              result = await postDelete(sessionId)
+              result = await postDelete(sessionId, ctx)
             } catch (error) {
               if (archived && uiWorkspace !== undefined && error?.code !== 'delete-failed') {
                 uiWorkspace.unarchiveSession(sessionId).catch(() => {})

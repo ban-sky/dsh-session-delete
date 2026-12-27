@@ -1,222 +1,110 @@
 # dsh-session-delete
 
-Permanently delete a Session from the DSH Web UI — right where you expect it:
-the last row of the Session’s **“…” menu**, in red.
+**English** | [简体中文（权威文档）](README.zh-CN.md)
 
-The built-in **归档**（archive）only hides a Session and keeps its log. This
-plugin removes the Session for real:
+Adds a **permanent delete** action to a Session's "`...`" menu in the DeepSeek Harness (DSH) Web UI. After confirmation it archives the Session (stopping running work and clearing the selection), deletes the Session's log directory from the JSONL persistence backend, detaches it from the Session store, and refreshes the Session list.
 
-1. **确认** — the row opens a confirmation dialog with the Session title.
-2. **归档** — the Session is archived with `stopActivity`, which cancels running
-   work, hides the row immediately, and clears it from the current selection.
-3. **删除** — the Host closes the Session’s log writer, detaches the live
-   Session, removes it from the in-memory registry, and deletes the Session’s
-   own directory under the JSONL persistence root.
-4. **刷新** — the Session list is refreshed, so the row disappears everywhere.
+Works with **DSH Web**, **DSH Desktop (macOS / Windows)** and **Docker** deployments.
 
-Nothing outside the Session’s own directory is touched, and the Host refuses
-any path that is not exactly `<root>/<project>/<session-id>`.
+- Compatibility baseline: **DSH 0.3.0-rc.5** (`dshVersion` / `engines.dsh` in `package.json`)
+- The plugin has its own SemVer version; current artifacts are on [Releases](https://github.com/ban-sky/dsh-session-delete/releases)
+- More: [Install guide (zh-CN)](INSTALL.zh-CN.md) · [Deletion rules (zh-CN)](docs/deletion-rules.zh-CN.md) · [Changelog](CHANGELOG.md)
 
-## Compatibility
+## Features
 
-The plugin adapts to the DSH version it runs on:
+- **Session menu entry**: native `contextMenus` registration on DSH 0.3.x (icon, order, danger styling) with fallback to the legacy `sidebar.workspaces.session.menu.item` slot.
+- **Confirmation dialog** with Chinese and English strings.
+- **Safe deletion**: only removes `<DSH_HOME>/sessions/<project>/<sessionId>` after path ownership checks; closes JSONL writer handles and detaches the session from the Session store first. Project directories and the sessions root are never deleted.
+- **Backend guard**: JSONL only. SQLite (`@deepseek-ai/dsh-session-persistence-sqlite`) or any other non-JSONL backend returns `unsupported-backend` and is left untouched.
+- **Cross-platform**: Host uses `node:path` (macOS / Linux / Windows). The Client uses same-origin relative requests, so Desktop and reverse-proxy / sub-path deployments work.
+- **Protocol compatibility**: the Host's exact Fetch route `/api/session-delete` accepts both the legacy `{ "sessionId": "..." }` body and the DSH 0.3 RPC request envelope. The Client prefers `connection.rpc.call('/api', 'session-delete', { sessionId })` and falls back to `fetch('api/session-delete')` on older DSH versions.
 
-- **DSH 0.2.2 and newer** — registers a native Session context-menu action
-  (`ctx.contextMenus`, order `700`, `danger: true`), so it appears after
-  rename / fork / copy id / **archive (600)** and uses the shipped menu styling
-  and icon slot.
-- **DSH 0.2.1 and older** — falls back to the legacy
-  `sidebar.workspaces.session.menu.item` slot row (order `500`, red).
+## Platforms
 
-The two paths are mutually exclusive: the legacy row is withdrawn as soon as
-`contextMenus` is available, so the action never appears twice.
+| Platform | How it runs | Notes |
+| --- | --- | --- |
+| macOS | DSH Desktop / `dsh web` | `desktop` or `web` profile; data defaults to `~/.dsh` (`DSH_HOME` overrides it) |
+| Windows | DSH Desktop / `dsh web` | data defaults to `%USERPROFILE%\.dsh`; paths handled by `node:path` |
+| Linux | `dsh web` | same as Web |
+| Docker | `dsh web` | plugin and `DSH_HOME` live in the same container; persist via volumes |
 
-## How the Client reaches the Host
-
-The confirmation dialog calls a document-relative HTTP route:
-
-```text
-POST api/session-delete        # resolves against the UI's own base URL
-{ "sessionId": "…" }
-```
-
-The Host registers it as `ctx.connection.fetch.register({ path: '/api/session-delete', … })`
-inside the authenticated `/api` channel that DSH already exposes to the
-browser (the same channel used by Session-log export and file upload). Auth,
-Host/Origin checks and reverse-proxy forwarding are therefore identical to the
-rest of the Web UI; no extra configuration is needed. The Client keeps the
-leading slash off on purpose: that is DSH’s own convention, and it keeps the
-request on the right origin when the UI is served under a prefix-stripping
-proxy.
-
-> **Why not `ctx.connection.rpc.handle()`?** In the currently shipped
-> `dsh-client-connection`, `HostConnectionRpc.handle()` registers its route via
-> `owner.effect(() => owner.webServer.register(route))`, but the Connection
-> service never declares a `webServer` injection. Cordis therefore throws
-> `cannot get property "webServer" without inject` for every third-party caller,
-> and the route never appears (the request then answers that generic unknown
-> path). The `fetch` registry does not touch `webServer`, so it works from any
-> plugin context.
+> DSH Desktop and `dsh web` share the Web frontend and Host Fetch routes, so the same `.tgz` works for both. No desktop-specific build is required.
 
 ## Install
 
-Source and releases: <https://github.com/ban-sky/dsh-session-delete>
+1. Download the `.tgz` and its `.tgz.sha256` from [Releases](https://github.com/ban-sky/dsh-session-delete/releases), then verify (for example, the current artifact `dsh-session-delete-1.2.0.tgz`):
 
-### On another device from the packaged tarball
+   ```sh
+   shasum -a 256 -c dsh-session-delete-1.2.0.tgz.sha256   # macOS / Linux
+   # or: sha256sum -c dsh-session-delete-1.2.0.tgz.sha256
+   ```
 
-The release artifact is `dsh-session-delete-1.1.0.tgz`. Copy it to the target
-device (a stable path, e.g. `/data/dsh/plugins/`), then run on that device:
+   ```powershell
+   Get-FileHash .\dsh-session-delete-1.2.0.tgz -Algorithm SHA256
+   ```
 
-```bash
-dsh plugin --profile web add /data/dsh/plugins/dsh-session-delete-1.1.0.tgz
+2. Install into the profile:
+
+   ```sh
+   # Web / Docker
+   dsh plugin --profile web add /absolute/path/dsh-session-delete-1.2.0.tgz
+
+   # macOS Desktop (uses the desktop profile)
+   dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.2.0.tgz
+   ```
+
+   Windows:
+
+   ```powershell
+   dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.2.0.tgz
+   ```
+
+   Alternatively, in a DSH session ask the agent to run `plugin_manager` with `install_bundle` pointing at the tarball; it installs into the current session's profile (`desktop` for Desktop).
+
+3. Restart DSH Desktop / `dsh web` (or reload the window when prompted).
+
+For Docker, mount the image's `$DSH_HOME` (including `profiles/web`) as a volume, mount the tarball into the container, run `dsh plugin --profile web add /tmp/dsh-session-delete-1.2.0.tgz` inside the container, then start `dsh web` normally. Deletion happens inside the container under `$DSH_HOME/sessions` and needs no host paths. Re-install the new `.tgz` after upgrading the DSH image; the profile volume keeps the plugin installed.
+
+See [INSTALL.zh-CN.md](INSTALL.zh-CN.md) for detailed verification, upgrade and troubleshooting steps.
+
+## Usage
+
+1. Open the "`...`" menu on a Session in the sidebar.
+2. Choose **Delete session / 删除会话** and confirm.
+3. The plugin archives the Session (stopping work), waits for it to settle, deletes its log directory, detaches it from the store, and refreshes the list.
+4. Deletion is permanent. If the Session is still busy, the request fails with `busy` and the data is kept for a later retry.
+
+See [deletion rules and safety boundaries](docs/deletion-rules.zh-CN.md) for details and error codes.
+
+## Automatic DSH version adaptation
+
+- **`update-dsh.yml`** runs daily at 02:23 UTC and on manual dispatch. It reads `dist-tags.latest` for `@deepseek-ai/dsh` on npm, downloads that release, and runs `scripts/check-dsh.mjs` against the API contracts of the 10 DSH packages the plugin depends on.
+- When all contracts pass, `scripts/version.mjs update-dsh` bumps the plugin minor version, updates `dshVersion`, `engines.dsh`, the README / install / rules documents and adds a `CHANGELOG.md` entry, commits to `main`, and pushes a `v<plugin-version>` tag. `release.yml` then builds the tarball, generates SHA-256 checksums, and publishes the GitHub Release from Actions output.
+- When a contract fails, no code or tag is pushed; instead an issue titled `DSH <version> compatibility check failed` is created or updated with details.
+- Manual dispatch accepts an optional `target` version (e.g. `0.4.0-rc.1`).
+
+Local equivalents:
+
+```sh
+npm run verify
+npm test
+npm run check:dsh
+node scripts/check-dsh.mjs --version 0.4.0-rc.1
+npm run pack
+npm run check:artifact
+npm run version:detect
+npm run version:update-dsh -- --target 0.4.0-rc.1
+npm run release:notes
 ```
 
-or, from a DSH agent on that device:
+The plugin version is independent of the DSH version (unlike mirror-style `0.3.0-rc.5-3` versions); `dshVersion` records the validated DSH baseline. All release builds are produced by GitHub Actions; local `npm run pack` is for verification only.
 
-```text
-plugin_manager action=install_bundle target=/data/dsh/plugins/dsh-session-delete-1.1.0.tgz
-```
+## Development
 
-Both add the package to the profile, append `dsh-session-delete` to
-`dsh.profile.bundles`, and report `restart-required`. Restart the DSH Web
-process once, then refresh the page; the row appears at the bottom of a
-Session’s “…” menu.
-
-The tarball must stay where you put it: the profile records a `file:` dependency
-on it, and a later `pnpm install` in the profile needs the file. Keeping the
-tarball under the mounted DSH home (`/data/dsh/...`) survives container
-recreations.
-
-Download the same tarball straight from GitHub:
-
-```text
-https://github.com/ban-sky/dsh-session-delete/raw/main/dist/dsh-session-delete-1.1.0.tgz
-```
-
-Verify it with the published checksum:
-
-```bash
-sha256sum -c dsh-session-delete-1.1.0.tgz.sha256
-```
-
-### From the GitHub repository (clone install)
-
-```bash
-git clone https://github.com/ban-sky/dsh-session-delete /data/dsh/plugins/dsh-session-delete
-dsh plugin --profile web add /data/dsh/plugins/dsh-session-delete
-```
-
-A clone install records a `link:` dependency, so `git pull` in that directory is
-enough to upgrade (then restart DSH).
-
-### From this source directory (development)
-
-```text
-plugin_manager action=install_bundle target=/data/dsh/home/插件制作/dsh-session-delete
-```
-
-or with the DSH CLI:
-
-```bash
-dsh plugin --profile web add /data/dsh/home/插件制作/dsh-session-delete
-```
-
-A `restart-required` result means a plain page refresh is not enough: restart
-the DSH Web process once. After that, refresh the page; the row appears at the
-bottom of a Session’s “…” menu.
-
-### Upgrading an existing install
-
-The profile already contains `dsh-session-delete`, so the plugin manager refuses
-a second install with `already-installed`. Remove the old entry first, install
-the new tarball, then restart:
-
-```text
-plugin_manager action=remove_bundle target=dsh-session-delete
-plugin_manager action=install_bundle target=/data/dsh/plugins/dsh-session-delete-1.1.0.tgz
-```
-
-(Or `dsh plugin --profile web remove dsh-session-delete` followed by the `add`
-command above.)
-
-## DSHgo and mobile WebViews
-
-DSHgo renders the same DSH Web UI inside its Android WebView, so the plugin
-needs no phone-side code: install it on the **PC side** (the `dsh web` instance
-DSHgo connects to) exactly as below, then reload the page in the app.
-
-The dialog is tuned for narrow screens:
-
-- On viewports `<= 759px` it becomes a bottom sheet with safe-area padding
-  (`env(safe-area-inset-bottom)`), full-width 44px buttons, and a scrollable body.
-- It uses `role="dialog"`, so DSHgo's mobile stylesheet
-  (`[data-dsh-dialog]`) also caps width/height and keeps it inside the viewport.
-- The delete request is a plain same-origin `POST`, which DSHgo's proxy forwards
-  like any other `/api` call. It is not retried (only GET/HEAD are), so a tap
-  can never delete twice.
-
-## Docker deployments
-
-- Nothing Docker-specific is required: the Client uses a **relative** URL
-  (`/api/session-delete`), so it follows whatever host/port/prefix your reverse
-  proxy exposes. If `/api/*` reaches DSH (it must, for the UI itself), this route
-  is reachable too.
-- DSH authentication is unchanged. On deployments where DSH itself is behind an
-  auth proxy (for example `ONEPANEL_DSH_AUTH_PROXY=1`), the browser’s signed
-  cookie and the proxy’s trusted-host checks apply exactly as for `/api/rpc`.
-- The plugin is installed into the **profile** (`/data/dsh/profiles/web`). A
-  tarball install records a `file:` dependency on the `.tgz`, so keep that file
-  under the mounted DSH home (for example `/data/dsh/plugins/`); a directory
-  install records a `link:` and links from the source path. Either way it
-  survives container restarts as long as the DSH home volume is mounted.
-- After replacing the container image, verify the plugin is still enabled
-  (`plugin_manager … list_plugins`, entry `include:session-delete`). If the
-  profile was recreated from scratch, or `pnpm install` pruned the dependency
-  because the tarball moved, re-run the install command.
-
-## Behavior details
-
-- Works for open, idle, and archived Sessions.
-- A running Session is cancelled first; deletion waits up to 3 s for the turn to
-  settle before the log writer is closed. If it is still running after that, the
-  Host refuses with `busy` instead of leaving a half-deleted Session behind.
-- If the Host cannot be reached, the Session is unarchived again and an error is
-  shown in the dialog. HTTP 401/403 is reported as an expired sign-in.
-- Deleting a Session that no longer exists is treated as success (idempotent).
-- All text is localized (`zh` / `en`); styling uses only `--dsw-*` theme tokens
-  and follows light/dark themes.
-- The menu row is the last item on both menu implementations (slot `500` on
-  DSH 0.2.1 and older, context-menu `700` on 0.2.2+).
-
-## Troubleshooting
-
-| Symptom | Cause / fix |
-| --- | --- |
-| Error “无法连接 Host” | The page still runs the old client bundle, or the plugin was not restarted after install. Restart DSH, then hard-refresh the page. |
-| Row missing from the “…” menu | `include:session-delete` is not active (see `plugin_manager list_plugins`) or the client bundle failed to load. Check the browser console for `dsh-session-delete`. |
-| “登录状态已失效” (HTTP 401/403) | The browser session cookie expired; reopen the URL printed by `dsh web` and retry. |
-| “会话仍在运行” (`busy`) | The turn did not stop within 3 s. Stop the Session first, then retry. |
-| “磁盘文件删除失败” (`delete-failed`) | The Session is already archived/hidden but the directory could not be removed (permissions, read-only volume). Remove it manually under `<persistence root>/<project>/<session-id>`. |
-
-## Uninstall
-
-```text
-plugin_manager action=remove_bundle target=dsh-session-delete
-```
-
-## Files
-
-| Path | Purpose |
-| --- | --- |
-| `index.js` | Host half: registers the exact `/api/session-delete` fetch route and performs the deletion. |
-| `client.js` | Client half: menu row, confirmation dialog, styles, locale dictionaries. |
-| `cordis.patch.yml` | Bundle patch that mounts the Host half. |
-| `locale/*.json` | Plugin display metadata (title / description). |
-| `icon.svg` | Plugin icon. |
-| `docs/deletion-rules.zh-CN.md` | The exact Host deletion rules and directory layout, for review. |
-| `dist/dsh-session-delete-1.1.0.tgz` | Packaged, installable release artifact (+ `.sha256`). |
-| `CHANGELOG.md` | Release notes. |
+- Node.js ≥ 20 (CI uses Node 24; DSH itself requires Node `^24.22.3 || >=26.13.1`).
+- `tests/plugin.test.mjs` covers the Host deletion flow, dual-protocol route, and JSONL/SQLite detection; `tests/version.test.mjs` covers SemVer, version-reference rewriting, automatic adaptation and the contract table.
+- Run `npm run verify && npm test` after editing `index.js` / `client.js`, and `npm run check:dsh` after touching Host APIs.
 
 ## License
 
-MIT
+[MIT](LICENSE)

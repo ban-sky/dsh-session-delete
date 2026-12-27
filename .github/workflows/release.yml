@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (vX.Y.Z), must match package.json version'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag (vX.Y.Z)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish ${{ inputs.tag || github.ref_name }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check tag matches package version
+        run: |
+          node -e '
+            const manifest = require("./package.json");
+            const tag = process.env.TAG;
+            if (`v${manifest.version}` !== tag) {
+              console.error(`tag ${tag} does not match package.json version v${manifest.version}`);
+              process.exit(1);
+            }
+          '
+      - name: Static checks and tests
+        run: |
+          npm run verify
+          npm test
+      - name: DSH contract check
+        run: npm run check:dsh
+      - name: Pack and verify the tarball
+        run: |
+          npm run pack
+          npm run check:artifact
+      - name: Prepare release notes
+        run: node scripts/version.mjs notes --version "${TAG#v}" > RELEASE_NOTES.md
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          TARBALL="dist/dsh-session-delete-${VERSION}.tgz"
+          CHECKSUM="${TARBALL}.sha256"
+          test -f "$TARBALL"
+          test -f "$CHECKSUM"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$TARBALL" "$CHECKSUM" --clobber
+            gh release edit "$TAG" --title "$TAG" --notes-file RELEASE_NOTES.md
+          else
+            PRERELEASE=()
+            case "$VERSION" in
+              *-*) PRERELEASE=(--prerelease) ;;
+            esac
+            gh release create "$TAG" "$TARBALL" "$CHECKSUM" \
+              --title "$TAG" \
+              --notes-file RELEASE_NOTES.md \
+              "${PRERELEASE[@]}"
+          fi
+          gh release view "$TAG" --json tagName,name,isPrerelease,url,assets

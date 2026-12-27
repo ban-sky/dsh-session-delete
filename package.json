@@ -1,11 +1,24 @@
 {
   "name": "dsh-session-delete",
-  "version": "1.1.0",
+  "version": "1.2.0",
+  "dshVersion": "0.3.0-rc.5",
   "private": true,
-  "description": "Permanently delete a Session from the Session \"...\" menu in the DSH Web UI.",
+  "description": "Permanently delete a Session from the Session \"...\" menu in the DSH Web UI, Desktop (macOS/Windows) and Docker deployments.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": "^0.3.0-rc.5"
+  },
+  "scripts": {
+    "verify": "node scripts/verify.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check:dsh": "node scripts/check-dsh.mjs",
+    "pack": "node scripts/pack.mjs",
+    "check:artifact": "node scripts/check-artifact.mjs",
+    "version:detect": "node scripts/version.mjs detect",
+    "version:update-dsh": "node scripts/version.mjs update-dsh",
+    "version:bump-patch": "node scripts/version.mjs bump-patch",
+    "release:notes": "node scripts/version.mjs notes"
   },
   "exports": {
     ".": "./index.js",
@@ -20,7 +33,9 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "README.zh-CN.md",
     "INSTALL.zh-CN.md",
+    "docs/deletion-rules.zh-CN.md",
     "CHANGELOG.md"
   ],
   "dsh": {
@@ -43,6 +58,8 @@
     "dsh",
     "dsh-plugin",
     "session",
-    "delete"
+    "delete",
+    "desktop",
+    "docker"
   ]
 }
