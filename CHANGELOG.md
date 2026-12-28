@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-28
+
+### Changed
+
+- Automatically adapted to DSH 0.4.0-rc.1 after the plugin contract checks passed: bumped `dshVersion`, `engines.dsh`, release links, and install examples.
+
 ## 1.2.0 — 2026-12-27
 
 DSH 0.3.0-rc.5 compatibility, macOS/Windows Desktop and Docker support, and daily automatic DSH adaptation.

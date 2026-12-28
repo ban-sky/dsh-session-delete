@@ -1,6 +1,6 @@
-# 删除规则与安全边界（DSH 0.3.0-rc.5）
+# 删除规则与安全边界（DSH 0.4.0-rc.1）
 
-本文描述 `dsh-session-delete` 在 DSH 0.3.0-rc.5 上的实际行为，对应 Host 入口 `index.js`（`deleteSession`、`locateSessionLog`、`jsonlRoot`、`isOwnedSessionDirectory`）与 Client 入口 `client.js`。
+本文描述 `dsh-session-delete` 在 DSH 0.4.0-rc.1 上的实际行为，对应 Host 入口 `index.js`（`deleteSession`、`locateSessionLog`、`jsonlRoot`、`isOwnedSessionDirectory`）与 Client 入口 `client.js`。
 
 ## 请求路径
 
@@ -60,5 +60,5 @@ Client 会把上述错误码映射为中文 / 英文界面提示；确认后先�
 
 ## DSH 版本差异说明
 
-- **0.3.0-rc.5**：JSONL 是内置默认持久化后端（`@deepseek-ai/dsh-session-persistence-jsonl`，根目录为 `dshHomePath('sessions')`）；`snapshot.location` 仅对已物化会话返回；`stat` 对 pending 会话只返回 header/revision。SQLite 后端是显式启用项，Plugin 检测后拒绝删除。
+- **0.4.0-rc.1**：JSONL 是内置默认持久化后端（`@deepseek-ai/dsh-session-persistence-jsonl`，根目录为 `dshHomePath('sessions')`）；`snapshot.location` 仅对已物化会话返回；`stat` 对 pending 会话只返回 header/revision。SQLite 后端是显式启用项，Plugin 检测后拒绝删除。
 - 旧版 DSH（如 0.2.x）未在本版本上做回归验证，但 Client 的回退 fetch 请求体与旧版 Host 协议一致（`{ sessionId }`），会话菜单在缺少 `contextMenus` 服务时也会回退到旧插槽。

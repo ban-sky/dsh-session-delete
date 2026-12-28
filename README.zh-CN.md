@@ -6,7 +6,7 @@
 
 适用于 **DSH Web**、**macOS / Windows 桌面版** 以及 **Docker** 部署。
 
-- 适配基线：**DSH 0.3.0-rc.5**（`package.json` 中 `dshVersion` / `engines.dsh` 记录已验证版本）
+- 适配基线：**DSH 0.4.0-rc.1**（`package.json` 中 `dshVersion` / `engines.dsh` 记录已验证版本）
 - 插件自身版本独立按 SemVer 递增，当前产物见 [Releases](https://github.com/ban-sky/dsh-session-delete/releases)
 - 其他文档：[安装指南](INSTALL.zh-CN.md) · [删除规则与安全边界](docs/deletion-rules.zh-CN.md) · [变更日志](CHANGELOG.md)
 
@@ -39,15 +39,15 @@
 macOS / Linux：
 
 ```sh
-shasum -a 256 -c dsh-session-delete-1.2.0.tgz.sha256
+shasum -a 256 -c dsh-session-delete-1.3.0.tgz.sha256
 # 或
-sha256sum -c dsh-session-delete-1.2.0.tgz.sha256
+sha256sum -c dsh-session-delete-1.3.0.tgz.sha256
 ```
 
 Windows PowerShell：
 
 ```powershell
-Get-FileHash .\dsh-session-delete-1.2.0.tgz -Algorithm SHA256
+Get-FileHash .\dsh-session-delete-1.3.0.tgz -Algorithm SHA256
 # 与 .sha256 文件中的哈希比对
 ```
 
@@ -57,16 +57,16 @@ DSH CLI 的 `plugin` 命令会把参数转发给 profile 目录中的 pnpm：
 
 ```sh
 # Web / Docker（profile 名按实际使用调整，常见为 web）
-dsh plugin --profile web add /absolute/path/dsh-session-delete-1.2.0.tgz
+dsh plugin --profile web add /absolute/path/dsh-session-delete-1.3.0.tgz
 
 # macOS 桌面版（桌面应用使用 desktop profile）
-dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.2.0.tgz
+dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.3.0.tgz
 ```
 
 Windows 使用 `file:` 形式：
 
 ```powershell
-dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.2.0.tgz
+dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.3.0.tgz
 ```
 
 也可以在当前 DSH 会话中让 Agent 使用 `plugin_manager` 的 `install_bundle` 动作，文件指向 tarball 的绝对路径，插件会安装到当前会话所属 profile（在桌面版中即 `desktop`）。
@@ -76,8 +76,8 @@ dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.2.0.tgz
 ### 3. Docker
 
 1. 使用官方 DSH 镜像启动容器时，把镜像内 `$DSH_HOME` 指向的数据目录挂载为持久化卷（profile 位于 `$DSH_HOME/profiles/web`，随该卷一起持久化）；
-2. 将 `.tgz` 挂载进容器（例如 `-v /host/dsh-session-delete-1.2.0.tgz:/tmp/dsh-session-delete-1.2.0.tgz:ro`）；
-3. 在容器内执行 `dsh plugin --profile web add /tmp/dsh-session-delete-1.2.0.tgz`，然后正常启动 `dsh web`。
+2. 将 `.tgz` 挂载进容器（例如 `-v /host/dsh-session-delete-1.3.0.tgz:/tmp/dsh-session-delete-1.3.0.tgz:ro`）；
+3. 在容器内执行 `dsh plugin --profile web add /tmp/dsh-session-delete-1.3.0.tgz`，然后正常启动 `dsh web`。
 
 插件在容器内删除的是容器 `DSH_HOME/sessions` 下对应的会话目录，不依赖宿主机路径。升级 DSH 镜像后，重新安装新版 `.tgz` 即可；profile 挂载卷会持久化插件依赖。
 
@@ -117,7 +117,7 @@ npm run version:update-dsh -- --target 0.4.0-rc.1
 npm run release:notes   # 输出当前版本的 CHANGELOG 段落（Release 说明）
 ```
 
-> 版本策略：插件版本与 DSH 版本解耦，不再复用 `0.3.0-rc.5-3` 这类镜像版本号；`dshVersion` 字段表示最近一次通过契约校验的 DSH 基线，DSH 更新时插件次版本号 +1。构建与发布统一由 GitHub Actions 完成，本地 `npm run pack` 仅用于验证。
+> 版本策略：插件版本与 DSH 版本解耦，不再复用 `0.4.0-rc.1-3` 这类镜像版本号；`dshVersion` 字段表示最近一次通过契约校验的 DSH 基线，DSH 更新时插件次版本号 +1。构建与发布统一由 GitHub Actions 完成，本地 `npm run pack` 仅用于验证。
 
 ## 开发与测试
 

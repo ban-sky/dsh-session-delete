@@ -1,13 +1,13 @@
 {
   "name": "dsh-session-delete",
-  "version": "1.2.0",
-  "dshVersion": "0.3.0-rc.5",
+  "version": "1.3.0",
+  "dshVersion": "0.4.0-rc.1",
   "private": true,
   "description": "Permanently delete a Session from the Session \"...\" menu in the DSH Web UI, Desktop (macOS/Windows) and Docker deployments.",
   "type": "module",
   "engines": {
     "node": ">=20",
-    "dsh": "^0.3.0-rc.5"
+    "dsh": "^0.4.0-rc.1"
   },
   "scripts": {
     "verify": "node scripts/verify.mjs",
