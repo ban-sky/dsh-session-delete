@@ -1,31 +1,31 @@
 # dsh-session-delete 安装指南
 
-本指南覆盖 DSH Web、macOS / Windows 桌面版与 Docker 部署。插件版本与适配基线见 `package.json`：当前适配 **DSH 0.4.0-rc.1**（`engines.dsh: ^0.4.0-rc.1`，`engines.node: >=20`）。发布产物（`.tgz` 与 `.sha256`）由 GitHub Actions 构建并上传到 [Releases](https://github.com/ban-sky/dsh-session-delete/releases)，请始终从 Release 下载，不要使用本地构建产物。
+本指南覆盖 DSH Web、macOS / Windows 桌面版与 Docker 部署。插件版本与适配基线见 `package.json`：当前适配 **DSH 0.4.0-rc.2**（`engines.dsh: ^0.4.0-rc.2`，`engines.node: >=20`）。发布产物（`.tgz` 与 `.sha256`）由 GitHub Actions 构建并上传到 [Releases](https://github.com/ban-sky/dsh-session-delete/releases)，请始终从 Release 下载，不要使用本地构建产物。
 
 ## 前置条件
 
-- DSH 0.4.0-rc.1 或兼容版本（`engines.dsh` 范围内）。
+- DSH 0.4.0-rc.2 或兼容版本（`engines.dsh` 范围内）。
 - Node.js ≥ 20（DSH 自身要求 Node `^24.22.3 || >=26.13.1`）。
 - 已确认 DSH 数据目录：默认 `$DSH_HOME` 为 `~/.dsh`（Windows 为 `%USERPROFILE%\.dsh`）；如自定义了 `DSH_HOME`，以下路径以实际值为准。
 - 会话使用默认 **JSONL** 会话存储后端。若 profile 改用 `@deepseek-ai/dsh-session-persistence-sqlite`，插件会拒绝删除并提示不支持。
 
 ## 1. 获取并校验安装包
 
-从 [Releases](https://github.com/ban-sky/dsh-session-delete/releases) 下载 `dsh-session-delete-1.3.0.tgz` 与 `dsh-session-delete-1.3.0.tgz.sha256`。
+从 [Releases](https://github.com/ban-sky/dsh-session-delete/releases) 下载 `dsh-session-delete-1.4.0.tgz` 与 `dsh-session-delete-1.4.0.tgz.sha256`。
 
 macOS / Linux：
 
 ```sh
-shasum -a 256 -c dsh-session-delete-1.3.0.tgz.sha256
+shasum -a 256 -c dsh-session-delete-1.4.0.tgz.sha256
 # 或
-sha256sum -c dsh-session-delete-1.3.0.tgz.sha256
+sha256sum -c dsh-session-delete-1.4.0.tgz.sha256
 ```
 
 Windows PowerShell：
 
 ```powershell
-(Get-FileHash .\dsh-session-delete-1.3.0.tgz -Algorithm SHA256).Hash.ToLower()
-Get-Content .\dsh-session-delete-1.3.0.tgz.sha256
+(Get-FileHash .\dsh-session-delete-1.4.0.tgz -Algorithm SHA256).Hash.ToLower()
+Get-Content .\dsh-session-delete-1.4.0.tgz.sha256
 ```
 
 两者一致后再安装。
@@ -41,16 +41,16 @@ DSH 的 profile 位于 `$DSH_HOME/profiles/<profile>`。常见 profile：
 
 ```sh
 # Web / Docker
-dsh plugin --profile web add /absolute/path/dsh-session-delete-1.3.0.tgz
+dsh plugin --profile web add /absolute/path/dsh-session-delete-1.4.0.tgz
 
 # macOS 桌面版
-dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.3.0.tgz
+dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.4.0.tgz
 ```
 
 Windows（注意使用 `file:` 路径）：
 
 ```powershell
-dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.3.0.tgz
+dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.4.0.tgz
 ```
 
 如果不方便在终端执行 CLI，也可以在 DSH 会话中让 Agent 使用 `plugin_manager` 的 `install_bundle`，`target` 填写 `.tgz` 的绝对路径。该工具会把插件安装到当前会话所属的 profile（桌面版会话即 `desktop`）。
@@ -67,10 +67,10 @@ dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.3.0.tgz
 ### 2.2 Docker 说明
 
 - 镜像内 `$DSH_HOME`（含 `profiles/web` 与会话数据 `sessions/`）建议挂载为持久化卷；容器重建后 profile 与已安装插件仍然保留。
-- 将 tarball 挂载进容器，例如 `-v /host/path/dsh-session-delete-1.3.0.tgz:/tmp/dsh-session-delete-1.3.0.tgz:ro`，然后在容器内执行：
+- 将 tarball 挂载进容器，例如 `-v /host/path/dsh-session-delete-1.4.0.tgz:/tmp/dsh-session-delete-1.4.0.tgz:ro`，然后在容器内执行：
 
   ```sh
-  dsh plugin --profile web add /tmp/dsh-session-delete-1.3.0.tgz
+  dsh plugin --profile web add /tmp/dsh-session-delete-1.4.0.tgz
   ```
 
 - 也可以在 `Dockerfile` 构建阶段 `COPY` tarball 并执行同一条安装命令（以官方 DSH 镜像的入口与 PATH 为准）；升级镜像后需要重新安装新版本 tarball。
@@ -111,4 +111,4 @@ dsh plugin --profile web list
 - **提示会话繁忙**：会话仍在运行或活动未结束。稍后重试；数据已保留。
 - **提示无权操作**：Host 路由只接受 owner 主体；请通过已登录的 DSH Web / 桌面版访问，反向代理需保留 DSH 的认证主体信息。
 - **Windows 下安装命令失败**：路径需使用 `file:C:/...` 形式（正斜杠）；`dsh plugin` 需要 Node/pnpm 可用。
-- **文件路径说明**：DSH 0.4.0-rc.1 的 JSONL 会话目录布局为 `$DSH_HOME/sessions/<projectKey>/<sessionDir>/`，会话目录内含日志文件与锁文件；插件删除的是整个 `<sessionDir>`，且要求它恰好位于 `<sessionsRoot>/<project>/<session>` 层级，否则拒绝并返回 `refused`。
+- **文件路径说明**：DSH 0.4.0-rc.2 的 JSONL 会话目录布局为 `$DSH_HOME/sessions/<projectKey>/<sessionDir>/`，会话目录内含日志文件与锁文件；插件删除的是整个 `<sessionDir>`，且要求它恰好位于 `<sessionsRoot>/<project>/<session>` 层级，否则拒绝并返回 `refused`。

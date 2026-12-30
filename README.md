@@ -6,7 +6,7 @@ Adds a **permanent delete** action to a Session's "`...`" menu in the DeepSeek H
 
 Works with **DSH Web**, **DSH Desktop (macOS / Windows)** and **Docker** deployments.
 
-- Compatibility baseline: **DSH 0.4.0-rc.1** (`dshVersion` / `engines.dsh` in `package.json`)
+- Compatibility baseline: **DSH 0.4.0-rc.2** (`dshVersion` / `engines.dsh` in `package.json`)
 - The plugin has its own SemVer version; current artifacts are on [Releases](https://github.com/ban-sky/dsh-session-delete/releases)
 - More: [Install guide (zh-CN)](INSTALL.zh-CN.md) · [Deletion rules (zh-CN)](docs/deletion-rules.zh-CN.md) · [Changelog](CHANGELOG.md)
 
@@ -32,38 +32,38 @@ Works with **DSH Web**, **DSH Desktop (macOS / Windows)** and **Docker** deploym
 
 ## Install
 
-1. Download the `.tgz` and its `.tgz.sha256` from [Releases](https://github.com/ban-sky/dsh-session-delete/releases), then verify (for example, the current artifact `dsh-session-delete-1.3.0.tgz`):
+1. Download the `.tgz` and its `.tgz.sha256` from [Releases](https://github.com/ban-sky/dsh-session-delete/releases), then verify (for example, the current artifact `dsh-session-delete-1.4.0.tgz`):
 
    ```sh
-   shasum -a 256 -c dsh-session-delete-1.3.0.tgz.sha256   # macOS / Linux
-   # or: sha256sum -c dsh-session-delete-1.3.0.tgz.sha256
+   shasum -a 256 -c dsh-session-delete-1.4.0.tgz.sha256   # macOS / Linux
+   # or: sha256sum -c dsh-session-delete-1.4.0.tgz.sha256
    ```
 
    ```powershell
-   Get-FileHash .\dsh-session-delete-1.3.0.tgz -Algorithm SHA256
+   Get-FileHash .\dsh-session-delete-1.4.0.tgz -Algorithm SHA256
    ```
 
 2. Install into the profile:
 
    ```sh
    # Web / Docker
-   dsh plugin --profile web add /absolute/path/dsh-session-delete-1.3.0.tgz
+   dsh plugin --profile web add /absolute/path/dsh-session-delete-1.4.0.tgz
 
    # macOS Desktop (uses the desktop profile)
-   dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.3.0.tgz
+   dsh plugin --profile desktop add /absolute/path/dsh-session-delete-1.4.0.tgz
    ```
 
    Windows:
 
    ```powershell
-   dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.3.0.tgz
+   dsh plugin --profile desktop add file:C:/path/dsh-session-delete-1.4.0.tgz
    ```
 
    Alternatively, in a DSH session ask the agent to run `plugin_manager` with `install_bundle` pointing at the tarball; it installs into the current session's profile (`desktop` for Desktop).
 
 3. Restart DSH Desktop / `dsh web` (or reload the window when prompted).
 
-For Docker, mount the image's `$DSH_HOME` (including `profiles/web`) as a volume, mount the tarball into the container, run `dsh plugin --profile web add /tmp/dsh-session-delete-1.3.0.tgz` inside the container, then start `dsh web` normally. Deletion happens inside the container under `$DSH_HOME/sessions` and needs no host paths. Re-install the new `.tgz` after upgrading the DSH image; the profile volume keeps the plugin installed.
+For Docker, mount the image's `$DSH_HOME` (including `profiles/web`) as a volume, mount the tarball into the container, run `dsh plugin --profile web add /tmp/dsh-session-delete-1.4.0.tgz` inside the container, then start `dsh web` normally. Deletion happens inside the container under `$DSH_HOME/sessions` and needs no host paths. Re-install the new `.tgz` after upgrading the DSH image; the profile volume keeps the plugin installed.
 
 See [INSTALL.zh-CN.md](INSTALL.zh-CN.md) for detailed verification, upgrade and troubleshooting steps.
 
@@ -81,7 +81,7 @@ See [deletion rules and safety boundaries](docs/deletion-rules.zh-CN.md) for det
 - **`update-dsh.yml`** runs daily at 02:23 UTC and on manual dispatch. It reads `dist-tags.latest` for `@deepseek-ai/dsh` on npm, downloads that release, and runs `scripts/check-dsh.mjs` against the API contracts of the 10 DSH packages the plugin depends on.
 - When all contracts pass, `scripts/version.mjs update-dsh` bumps the plugin minor version, updates `dshVersion`, `engines.dsh`, the README / install / rules documents and adds a `CHANGELOG.md` entry, commits to `main`, and pushes a `v<plugin-version>` tag. `release.yml` then builds the tarball, generates SHA-256 checksums, and publishes the GitHub Release from Actions output.
 - When a contract fails, no code or tag is pushed; instead an issue titled `DSH <version> compatibility check failed` is created or updated with details.
-- Manual dispatch accepts an optional `target` version (e.g. `0.4.0-rc.1`).
+- Manual dispatch accepts an optional `target` version (e.g. `0.4.0-rc.2`).
 
 Local equivalents:
 
@@ -89,15 +89,15 @@ Local equivalents:
 npm run verify
 npm test
 npm run check:dsh
-node scripts/check-dsh.mjs --version 0.4.0-rc.1
+node scripts/check-dsh.mjs --version 0.4.0-rc.2
 npm run pack
 npm run check:artifact
 npm run version:detect
-npm run version:update-dsh -- --target 0.4.0-rc.1
+npm run version:update-dsh -- --target 0.4.0-rc.2
 npm run release:notes
 ```
 
-The plugin version is independent of the DSH version (unlike mirror-style `0.4.0-rc.1-3` versions); `dshVersion` records the validated DSH baseline. All release builds are produced by GitHub Actions; local `npm run pack` is for verification only.
+The plugin version is independent of the DSH version (unlike mirror-style `0.4.0-rc.2-3` versions); `dshVersion` records the validated DSH baseline. All release builds are produced by GitHub Actions; local `npm run pack` is for verification only.
 
 ## Development
 

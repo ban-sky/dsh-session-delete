@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 — 2026-12-30
+
+### Changed
+
+- Automatically adapted to DSH 0.4.0-rc.2 after the plugin contract checks passed: bumped `dshVersion`, `engines.dsh`, release links, and install examples.
+
 ## 1.3.0 — 2026-12-28
 
 ### Changed
